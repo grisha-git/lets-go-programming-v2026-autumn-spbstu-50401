@@ -38,6 +38,35 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 				return ctx.Err()
 			}
 		}
+	}
+}
 
+func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
+	if len(outputs) == 0 {
+		return nil
+	}
+
+	idx := 0
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+
+		case data, ok := <-input:
+			if !ok {
+				return nil
+			}
+
+			select {
+			case outputs[idx] <- data:
+				idx++
+				if idx == len(outputs) {
+					idx = 0
+				}
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
 	}
 }
