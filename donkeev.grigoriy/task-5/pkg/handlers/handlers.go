@@ -8,10 +8,32 @@ import (
 )
 
 const (
-	forbiddenPrefix = "no decorator"
-	prefixToAdd     = "decorated: "
-	errorMessage    = "can't be decorated"
+	forbiddenPrefix       = "no decorator"
+	prefixToAdd           = "decorated: "
+	errorMessage          = "can't be decorated"
+	multiplexContainsPart = "no multiplexer"
 )
+
+func forwardToIntermediate(ctx context.Context, inputChan chan string, intermediateChan chan<- string, waitGroup *sync.WaitGroup) {
+	defer waitGroup.Done()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case data, ok := <-inputChan:
+			if !ok {
+				return
+			}
+
+			select {
+			case intermediateChan <- data:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}
+}
 
 func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
 	for {
@@ -78,55 +100,37 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 	}
 
 	intermediate := make(chan string)
+	var waitGroup sync.WaitGroup
 
-	var wg sync.WaitGroup
-	wg.Add(len(inputs))
+	waitGroup.Add(len(inputs))
 
-	for _, in := range inputs {
-		go func(ch chan string) {
-			defer wg.Done()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case data, ok := <-ch:
-					if !ok {
-						return
-					}
-					select {
-					case intermediate <- data:
-					case <-ctx.Done():
-						return
-					}
-				}
-			}
-		}(in)
+	for _, inputChan := range inputs {
+		go forwardToIntermediate(ctx, inputChan, intermediate, &waitGroup)
 	}
 
 	go func() {
-		wg.Wait()
+		waitGroup.Wait()
 		close(intermediate)
 	}()
 
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
+			return fmt.Errorf("multiplexer context done: %w", ctx.Err())
 
 		case data, ok := <-intermediate:
 			if !ok {
 				return nil
 			}
 
-			if strings.Contains(data, "no multiplexer") {
+			if strings.Contains(data, multiplexContainsPart) {
 				continue
 			}
 
 			select {
 			case output <- data:
-
 			case <-ctx.Done():
-				return nil
+				return fmt.Errorf("multiplexer output context done: %w", ctx.Err())
 			}
 		}
 	}

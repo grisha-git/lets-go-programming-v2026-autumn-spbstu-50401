@@ -6,6 +6,10 @@ import (
 	"sync"
 )
 
+const (
+	chanNotFoundError = "chan not found"
+)
+
 func (c *conveyerStruct) getOrCreateChan(name string) chan string {
 	if ch, ok := c.channels[name]; ok {
 		return ch
@@ -16,7 +20,7 @@ func (c *conveyerStruct) getOrCreateChan(name string) chan string {
 }
 
 func (c *conveyerStruct) RegisterDecorator(
-	fn func(ctx context.Context, input chan string, output chan string) error,
+	handlerFunc func(ctx context.Context, input chan string, output chan string) error,
 	input string,
 	output string,
 ) {
@@ -24,14 +28,15 @@ func (c *conveyerStruct) RegisterDecorator(
 	c.getOrCreateChan(output)
 
 	c.handlers = append(c.handlers, handlerInfo{
-		fn:      fn,
-		inputs:  []string{input},
-		outputs: []string{output},
+		handlerFunc: handlerFunc,
+		inputs:      []string{input},
+		outputs:     []string{output},
+		typ:         decoratorType,
 	})
 }
 
 func (c *conveyerStruct) RegisterMultiplexer(
-	fn func(ctx context.Context, inputs []chan string, output chan string) error,
+	handlerFunc func(ctx context.Context, inputs []chan string, output chan string) error,
 	inputs []string,
 	output string,
 ) {
@@ -41,14 +46,15 @@ func (c *conveyerStruct) RegisterMultiplexer(
 	c.getOrCreateChan(output)
 
 	c.handlers = append(c.handlers, handlerInfo{
-		fn:      fn,
-		inputs:  inputs,
-		outputs: []string{output},
+		handlerFunc: handlerFunc,
+		inputs:      inputs,
+		outputs:     []string{output},
+		typ:         multiplexerType,
 	})
 }
 
 func (c *conveyerStruct) RegisterSeparator(
-	fn func(ctx context.Context, input chan string, outputs []chan string) error,
+	handlerFunc func(ctx context.Context, input chan string, outputs []chan string) error,
 	input string,
 	outputs []string,
 ) {
@@ -58,10 +64,47 @@ func (c *conveyerStruct) RegisterSeparator(
 	}
 
 	c.handlers = append(c.handlers, handlerInfo{
-		fn:      fn,
-		inputs:  []string{input},
-		outputs: outputs,
+		handletFunc: handlerFunc,
+		inputs:      []string{input},
+		outputs:     outputs,
+		typ:         separatorType,
 	})
+}
+
+func (c *conveyerStruct) runHandler(ctx context.Context, info handlerInfo, errChan chan<- error) {
+	inChans := make([]chan string, len(info.inputs))
+	for index, name := range info.inputs {
+		inChans[index] = c.channels[name]
+	}
+
+	outChans := make([]chan string, len(info.outputs))
+	for index, name := range info.outputs {
+		outChans[index] = c.channels[name]
+	}
+
+	var err error
+
+	switch info.typ {
+	case decoratorType:
+		handlerFunc, ok := info.handlerFunc.(func(context.Context, chan string, chan string) error)
+		if ok {
+			err = handlerFunc(ctx, inChans[0], outChans[0])
+		}
+	case multiplexerType:
+		handlerFunc, ok := info.handlerFunc.(func(context.Context, []chan string, chan string) error)
+		if ok {
+			err = handlerFunc(ctx, inChans, outChans[0])
+		}
+	case separatorType:
+		handlerFunc, ok := info.handlerFunc.(func(context.Context, chan string, []chan string) error)
+		if ok {
+			err = handlerFunc(ctx, inChans[0], outChans)
+		}
+	}
+
+	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		errChan <- err
+	}
 }
 
 func (c *conveyerStruct) Run(ctx context.Context) error {
@@ -69,44 +112,21 @@ func (c *conveyerStruct) Run(ctx context.Context) error {
 	defer cancel()
 
 	errCh := make(chan error, len(c.handlers))
-	var wg sync.WaitGroup
+	var waitGroup sync.WaitGroup
 
-	for _, h := range c.handlers {
-		wg.Add(1)
+	for _, handler := range c.handlers {
+		waitGroup.Add(1)
+
 		go func(info handlerInfo) {
-			defer wg.Done()
-
-			inChans := make([]chan string, len(info.inputs))
-			for i, name := range info.inputs {
-				inChans[i] = c.channels[name]
-			}
-			outChans := make([]chan string, len(info.outputs))
-			for i, name := range info.outputs {
-				outChans[i] = c.channels[name]
-			}
-
-			var err error
-			switch info.typ {
-			case decoratorType:
-				fn := info.fn.(func(context.Context, chan string, chan string) error)
-				err = fn(runCtx, inChans[0], outChans[0])
-			case multiplexerType:
-				fn := info.fn.(func(context.Context, []chan string, chan string) error)
-				err = fn(runCtx, inChans, outChans[0])
-			case separatorType:
-				fn := info.fn.(func(context.Context, chan string, []chan string) error)
-				err = fn(runCtx, inChans[0], outChans)
-			}
-
-			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-				errCh <- err
-			}
-		}(h)
+			defer waitGroup.Done()
+			c.runHandler(runCtx, info, errCh)
+		}(handler)
 	}
 
 	go func() {
-		wg.Wait()
+		waitGroup.Wait()
 		close(errCh)
+
 		for _, ch := range c.channels {
 			close(ch)
 		}
@@ -130,7 +150,7 @@ func (c *conveyerStruct) Run(ctx context.Context) error {
 func (c *conveyerStruct) Send(input string, data string) error {
 	ch, ok := c.channels[input]
 	if !ok {
-		return errors.New("chan not found")
+		return errors.New(chanNotFoundError)
 	}
 	ch <- data
 	return nil
@@ -139,7 +159,7 @@ func (c *conveyerStruct) Send(input string, data string) error {
 func (c *conveyerStruct) Recv(output string) (string, error) {
 	ch, ok := c.channels[output]
 	if !ok {
-		return "", errors.New("chan not found")
+		return "", errors.New(chanNotFoundError)
 	}
 
 	data, ok := <-ch

@@ -14,7 +14,7 @@ const (
 
 type conveyer interface {
 	RegisterDecorator(
-		fn func(
+		handlerFunc func(
 			ctx context.Context,
 			input chan string,
 			output chan string,
@@ -23,7 +23,7 @@ type conveyer interface {
 		output string,
 	)
 	RegisterMultiplexer(
-		fn func(
+		handlerFunc func(
 			ctx context.Context,
 			inputs []chan string,
 			output chan string,
@@ -32,7 +32,7 @@ type conveyer interface {
 		output string,
 	)
 	RegisterSeparator(
-		fn func(
+		handlerFunc func(
 			ctx context.Context,
 			input chan string,
 			outputs []chan string,
@@ -46,10 +46,10 @@ type conveyer interface {
 }
 
 type handlerInfo struct {
-	fn      interface{}
-	inputs  []string
-	outputs []string
-	typ     handlerType
+	handlerFunc interface{}
+	inputs      []string
+	outputs     []string
+	typ         handlerType
 }
 type conveyerStruct struct {
 	size     int
