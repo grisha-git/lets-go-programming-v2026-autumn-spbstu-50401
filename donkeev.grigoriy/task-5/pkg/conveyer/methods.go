@@ -60,6 +60,7 @@ func (c *conveyerStruct) RegisterSeparator(
 	outputs []string,
 ) {
 	c.getOrCreateChan(input)
+
 	for _, out := range outputs {
 		c.getOrCreateChan(out)
 	}
@@ -176,6 +177,7 @@ func (c *conveyerStruct) Recv(output string) (string, error) {
 	return data, nil
 }
 
+//nolint:ireturn
 func New(size int) conveyer {
 	return &conveyerStruct{
 		size:     size,
