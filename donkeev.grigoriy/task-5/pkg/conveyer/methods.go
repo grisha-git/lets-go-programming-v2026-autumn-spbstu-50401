@@ -64,7 +64,7 @@ func (c *conveyerStruct) RegisterSeparator(
 	}
 
 	c.handlers = append(c.handlers, handlerInfo{
-		handletFunc: handlerFunc,
+		handlerFunc: handlerFunc,
 		inputs:      []string{input},
 		outputs:     outputs,
 		typ:         separatorType,
