@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 const (
@@ -66,6 +67,66 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 				}
 			case <-ctx.Done():
 				return ctx.Err()
+			}
+		}
+	}
+}
+
+func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
+	if len(inputs) == 0 {
+		return nil
+	}
+
+	intermediate := make(chan string)
+
+	var wg sync.WaitGroup
+	wg.Add(len(inputs))
+
+	for _, in := range inputs {
+		go func(ch chan string) {
+			defer wg.Done()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case data, ok := <-ch:
+					if !ok {
+						return
+					}
+					select {
+					case intermediate <- data:
+					case <-ctx.Done():
+						return
+					}
+				}
+			}
+		}(in)
+	}
+
+	go func() {
+		wg.Wait()
+		close(intermediate)
+	}()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+
+		case data, ok := <-intermediate:
+			if !ok {
+				return nil
+			}
+
+			if strings.Contains(data, "no multiplexer") {
+				continue
+			}
+
+			select {
+			case output <- data:
+
+			case <-ctx.Done():
+				return nil
 			}
 		}
 	}
