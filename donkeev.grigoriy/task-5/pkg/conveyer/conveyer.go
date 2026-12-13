@@ -4,7 +4,7 @@ import (
 	"context"
 )
 
-type conveyer interface {
+type Conveyer interface {
 	RegisterDecorator(
 		fn func(
 			ctx context.Context,
@@ -35,4 +35,15 @@ type conveyer interface {
 	Run(ctx context.Context) error
 	Send(input string, data string) error
 	Recv(output string) (string, error)
+}
+
+type handlerInfo struct {
+	fn      interface{}
+	inputs  []string
+	outputs []string
+}
+type conveyerStruct struct {
+	size     int
+	channels map[string]chan string
+	handlers []handlerInfo
 }
