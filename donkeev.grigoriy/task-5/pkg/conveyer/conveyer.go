@@ -4,7 +4,15 @@ import (
 	"context"
 )
 
-type Conveyer interface {
+type handlerType int
+
+const (
+	decoratorType handlerType = iota
+	multiplexerType
+	separatorType
+)
+
+type conveyer interface {
 	RegisterDecorator(
 		fn func(
 			ctx context.Context,
@@ -41,6 +49,7 @@ type handlerInfo struct {
 	fn      interface{}
 	inputs  []string
 	outputs []string
+	typ     handlerType
 }
 type conveyerStruct struct {
 	size     int
