@@ -13,11 +13,10 @@ func (c *conveyerStruct) getOrCreateChan(name string) {
 	if _, ok := c.channels[name]; ok {
 		return
 	}
+
 	ch := make(chan string, c.size)
 
 	c.channels[name] = ch
-
-	return
 }
 
 func (c *conveyerStruct) RegisterDecorator(
@@ -44,6 +43,7 @@ func (c *conveyerStruct) RegisterMultiplexer(
 	for _, in := range inputs {
 		c.getOrCreateChan(in)
 	}
+
 	c.getOrCreateChan(output)
 
 	c.handlers = append(c.handlers, handlerInfo{
@@ -113,6 +113,7 @@ func (c *conveyerStruct) Run(ctx context.Context) error {
 	defer cancel()
 
 	errCh := make(chan error, len(c.handlers))
+
 	var waitGroup sync.WaitGroup
 
 	for _, handler := range c.handlers {
@@ -143,6 +144,7 @@ func (c *conveyerStruct) Run(ctx context.Context) error {
 		if err != nil {
 			cancel()
 			<-errCh
+
 			return err
 		}
 
@@ -156,6 +158,7 @@ func (c *conveyerStruct) Send(input string, data string) error {
 		return ErrChanNotFound
 	}
 	ch <- data
+
 	return nil
 }
 
@@ -169,10 +172,11 @@ func (c *conveyerStruct) Recv(output string) (string, error) {
 	if !ok {
 		return "undefined", nil
 	}
+
 	return data, nil
 }
 
-func New(size int) *conveyerStruct {
+func New(size int) conveyer {
 	return &conveyerStruct{
 		size:     size,
 		channels: make(map[string]chan string),

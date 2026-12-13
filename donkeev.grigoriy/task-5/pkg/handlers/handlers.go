@@ -107,6 +107,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 	}
 
 	intermediate := make(chan string)
+
 	var waitGroup sync.WaitGroup
 
 	waitGroup.Add(len(inputs))

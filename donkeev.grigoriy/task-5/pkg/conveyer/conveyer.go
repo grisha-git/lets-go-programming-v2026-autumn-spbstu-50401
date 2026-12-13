@@ -56,3 +56,5 @@ type conveyerStruct struct {
 	channels map[string]chan string
 	handlers []handlerInfo
 }
+
+var _ conveyer = (*conveyerStruct)(nil)
