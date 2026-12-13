@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -10,11 +11,17 @@ import (
 const (
 	forbiddenPrefix       = "no decorator"
 	prefixToAdd           = "decorated: "
-	errorMessage          = "can't be decorated"
 	multiplexContainsPart = "no multiplexer"
 )
 
-func forwardToIntermediate(ctx context.Context, inputChan chan string, intermediateChan chan<- string, waitGroup *sync.WaitGroup) {
+var ErrCannotDecorate = errors.New("can't be decorated")
+
+func forwardToIntermediate(
+	ctx context.Context,
+	inputChan chan string,
+	intermediateChan chan<- string,
+	waitGroup *sync.WaitGroup,
+) {
 	defer waitGroup.Done()
 
 	for {
@@ -39,7 +46,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("context error: %w", ctx.Err())
 
 		case data, ok := <-input:
 			if !ok {
@@ -47,7 +54,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 			}
 
 			if strings.Contains(data, forbiddenPrefix) {
-				return fmt.Errorf(errorMessage)
+				return ErrCannotDecorate
 			}
 
 			if !strings.HasPrefix(data, prefixToAdd) {
@@ -58,7 +65,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 			case output <- data:
 
 			case <-ctx.Done():
-				return ctx.Err()
+				return fmt.Errorf("context error: %w", ctx.Err())
 			}
 		}
 	}
@@ -74,7 +81,7 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("context error: %w", ctx.Err())
 
 		case data, ok := <-input:
 			if !ok {
@@ -88,7 +95,7 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 					idx = 0
 				}
 			case <-ctx.Done():
-				return ctx.Err()
+				return fmt.Errorf("context error: %w", ctx.Err())
 			}
 		}
 	}

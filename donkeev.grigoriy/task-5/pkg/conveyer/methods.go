@@ -3,20 +3,21 @@ package conveyer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 )
 
-const (
-	chanNotFoundError = "chan not found"
-)
+var ErrChanNotFound = errors.New("chan not found")
 
-func (c *conveyerStruct) getOrCreateChan(name string) chan string {
-	if ch, ok := c.channels[name]; ok {
-		return ch
+func (c *conveyerStruct) getOrCreateChan(name string) {
+	if _, ok := c.channels[name]; ok {
+		return
 	}
 	ch := make(chan string, c.size)
+
 	c.channels[name] = ch
-	return ch
+
+	return
 }
 
 func (c *conveyerStruct) RegisterDecorator(
@@ -136,30 +137,32 @@ func (c *conveyerStruct) Run(ctx context.Context) error {
 	case <-ctx.Done():
 		cancel()
 		<-errCh
-		return ctx.Err()
+
+		return fmt.Errorf("context error: %w", ctx.Err())
 	case err := <-errCh:
 		if err != nil {
 			cancel()
 			<-errCh
 			return err
 		}
+
 		return nil
 	}
 }
 
 func (c *conveyerStruct) Send(input string, data string) error {
-	ch, ok := c.channels[input]
-	if !ok {
-		return errors.New(chanNotFoundError)
+	ch, exist := c.channels[input]
+	if !exist {
+		return ErrChanNotFound
 	}
 	ch <- data
 	return nil
 }
 
 func (c *conveyerStruct) Recv(output string) (string, error) {
-	ch, ok := c.channels[output]
-	if !ok {
-		return "", errors.New(chanNotFoundError)
+	ch, exist := c.channels[output]
+	if !exist {
+		return "", ErrChanNotFound
 	}
 
 	data, ok := <-ch
@@ -169,7 +172,7 @@ func (c *conveyerStruct) Recv(output string) (string, error) {
 	return data, nil
 }
 
-func New(size int) conveyer {
+func New(size int) *conveyerStruct {
 	return &conveyerStruct{
 		size:     size,
 		channels: make(map[string]chan string),
