@@ -3,7 +3,6 @@ package conveyer
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 )
 
@@ -140,7 +139,7 @@ func (c *conveyerStruct) Run(ctx context.Context) error {
 		cancel()
 		<-errCh
 
-		return fmt.Errorf("context error: %w", ctx.Err())
+		return nil
 	case err := <-errCh:
 		if err != nil {
 			cancel()

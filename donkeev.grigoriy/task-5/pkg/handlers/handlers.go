@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 )
@@ -15,6 +14,7 @@ const (
 )
 
 var ErrCannotDecorate = errors.New("can't be decorated")
+var ErrNoOutputs = errors.New("no output channels")
 
 func forwardToIntermediate(
 	ctx context.Context,
@@ -46,7 +46,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 	for {
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("context error: %w", ctx.Err())
+			return nil
 
 		case data, ok := <-input:
 			if !ok {
@@ -65,7 +65,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 			case output <- data:
 
 			case <-ctx.Done():
-				return fmt.Errorf("context error: %w", ctx.Err())
+				return nil
 			}
 		}
 	}
@@ -73,7 +73,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
 	if len(outputs) == 0 {
-		return nil
+		return ErrNoOutputs
 	}
 
 	idx := 0
@@ -81,7 +81,7 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 	for {
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("context error: %w", ctx.Err())
+			return nil
 
 		case data, ok := <-input:
 			if !ok {
@@ -95,7 +95,7 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 					idx = 0
 				}
 			case <-ctx.Done():
-				return fmt.Errorf("context error: %w", ctx.Err())
+				return nil
 			}
 		}
 	}
@@ -124,7 +124,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 	for {
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("multiplexer context done: %w", ctx.Err())
+			return nil
 
 		case data, ok := <-intermediate:
 			if !ok {
@@ -138,7 +138,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 			select {
 			case output <- data:
 			case <-ctx.Done():
-				return fmt.Errorf("multiplexer output context done: %w", ctx.Err())
+				return nil
 			}
 		}
 	}
