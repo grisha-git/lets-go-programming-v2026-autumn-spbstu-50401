@@ -13,8 +13,10 @@ const (
 	multiplexContainsPart = "no multiplexer"
 )
 
-var ErrCannotDecorate = errors.New("can't be decorated")
-var ErrNoOutputs = errors.New("no output channels")
+var (
+	ErrCannotDecorate = errors.New("can't be decorated")
+	ErrNoOutputs      = errors.New("no output channels")
+)
 
 func forwardToIntermediate(
 	ctx context.Context,
