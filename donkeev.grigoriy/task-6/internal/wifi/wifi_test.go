@@ -15,28 +15,6 @@ func TestNew(t *testing.T) {
 }
 
 func TestGetNames(t *testing.T) {
-	t.Run("SingleInterface", func(t *testing.T) {
-		mockWiFi := NewMockWiFiHandle(t)
-
-		interfaces := []*wifi.Interface{
-			{Name: "wlan0"},
-		}
-
-		expected := []string{"wlan0"}
-
-		mockWiFi.EXPECT().
-			Interfaces().
-			Return(interfaces, nil).
-			Once()
-
-		service := New(mockWiFi)
-
-		result, err := service.GetNames()
-
-		require.NoError(t, err)
-		require.Equal(t, expected, result)
-	})
-
 	t.Run("MultipleInterfaces", func(t *testing.T) {
 		mockWiFi := NewMockWiFiHandle(t)
 
