@@ -30,7 +30,7 @@ func (r *temperatureRange) apply(operator string, value int) error {
 	return nil
 }
 
-func (r temperatureRange) optimal() int {
+func (r *temperatureRange) optimal() int {
 	if r.lower > r.upper {
 		return -1
 	}
@@ -51,8 +51,10 @@ func processDepartment() error {
 	}
 
 	for range employees {
-		var operator string
-		var value int
+		var (
+			operator string
+			value    int
+		)
 
 		if _, err := fmt.Scan(&operator, &value); err != nil {
 			return fmt.Errorf("reading restriction: %w", err)
@@ -79,6 +81,7 @@ func main() {
 	for range departments {
 		if err := processDepartment(); err != nil {
 			fmt.Println(err)
+
 			return
 		}
 	}
