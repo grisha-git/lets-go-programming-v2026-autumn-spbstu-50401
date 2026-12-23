@@ -69,5 +69,17 @@ func processDepartment() error {
 }
 
 func main() {
+	var departments int
 
+	if _, err := fmt.Scan(&departments); err != nil {
+		fmt.Println("Input error:", err)
+		return
+	}
+
+	for range departments {
+		if err := processDepartment(); err != nil {
+			fmt.Println(err)
+			return
+		}
+	}
 }
