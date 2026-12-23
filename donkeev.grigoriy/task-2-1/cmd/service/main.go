@@ -75,6 +75,7 @@ func main() {
 
 	if _, err := fmt.Scan(&departments); err != nil {
 		fmt.Println("Input error:", err)
+
 		return
 	}
 
