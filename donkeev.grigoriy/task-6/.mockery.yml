@@ -1,7 +1,7 @@
 all: false
 dir: "{{.InterfaceDir}}"
 filename: "WiFiHandle_test.go"
-pkgname: "{{.SrcPackageName}}"
+pkgname: "wifi_test"
 structname: "MockWiFiHandle"
 template: testify
 

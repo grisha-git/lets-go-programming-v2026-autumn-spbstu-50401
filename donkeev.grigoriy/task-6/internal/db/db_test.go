@@ -1,4 +1,4 @@
-package db
+package db_test
 
 import (
 	"database/sql"
@@ -6,10 +6,21 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/grisha-git/task-6/internal/db"
 	"github.com/stretchr/testify/require"
 )
 
-func newMockDB(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
+var (
+	errConnectionFailed = errors.New("connection failed")
+	errReadingFailed    = errors.New("reading failed")
+)
+
+type mockDB struct {
+	database *sql.DB
+	mock     sqlmock.Sqlmock
+}
+
+func newMockDB(t *testing.T) mockDB {
 	t.Helper()
 
 	database, mock, err := sqlmock.New(
@@ -23,31 +34,37 @@ func newMockDB(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 		require.NoError(t, database.Close())
 	})
 
-	return database, mock
+	return mockDB{database: database, mock: mock}
 }
 
 func TestNew(t *testing.T) {
-	database, _ := newMockDB(t)
+	t.Parallel()
 
-	service := New(database)
+	database := newMockDB(t).database
+
+	service := db.New(database)
 
 	require.Same(t, database, service.DB)
 }
 
 func TestGetNames(t *testing.T) {
+	t.Parallel()
+
 	testNames(
 		t,
 		"SELECT name FROM users",
-		DBService.GetNames,
+		db.DBService.GetNames,
 		[]string{"Bob", "Dan", "Bob"},
 	)
 }
 
 func TestGetUniqueNames(t *testing.T) {
+	t.Parallel()
+
 	testNames(
 		t,
 		"SELECT DISTINCT name FROM users",
-		DBService.GetUniqueNames,
+		db.DBService.GetUniqueNames,
 		[]string{"Bob", "Dan"},
 	)
 }
@@ -55,13 +72,10 @@ func TestGetUniqueNames(t *testing.T) {
 func testNames(
 	t *testing.T,
 	query string,
-	method func(DBService) ([]string, error),
+	method func(db.DBService) ([]string, error),
 	expectedNames []string,
 ) {
 	t.Helper()
-
-	queryErr := errors.New("connection failed")
-	rowsErr := errors.New("reading failed")
 
 	successRows := sqlmock.NewRows([]string{"name"})
 
@@ -88,8 +102,8 @@ func testNames(
 		},
 		{
 			name:        "ConnectionError",
-			queryErr:    queryErr,
-			expectedErr: queryErr,
+			queryErr:    errConnectionFailed,
+			expectedErr: errConnectionFailed,
 			errMessage:  "db query: connection failed",
 		},
 		{
@@ -104,15 +118,18 @@ func testNames(
 			rows: sqlmock.NewRows([]string{"name"}).
 				AddRow("Bob").
 				AddRow("Dan").
-				RowError(1, rowsErr),
-			expectedErr: rowsErr,
+				RowError(1, errReadingFailed),
+			expectedErr: errReadingFailed,
 			errMessage:  "rows error: reading failed",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database, mock := newMockDB(t)
+			t.Parallel()
+
+			mocked := newMockDB(t)
+			database, mock := mocked.database, mocked.mock
 
 			expectation := mock.ExpectQuery(query)
 
@@ -123,16 +140,17 @@ func testNames(
 					RowsWillBeClosed()
 			}
 
-			service := New(database)
+			service := db.New(database)
 
 			result, err := method(service)
 
-			if tt.expectedErr != nil {
+			switch {
+			case tt.expectedErr != nil:
 				require.ErrorIs(t, err, tt.expectedErr)
 				require.EqualError(t, err, tt.errMessage)
-			} else if tt.errMessage != "" {
+			case tt.errMessage != "":
 				require.ErrorContains(t, err, tt.errMessage)
-			} else {
+			default:
 				require.NoError(t, err)
 			}
 

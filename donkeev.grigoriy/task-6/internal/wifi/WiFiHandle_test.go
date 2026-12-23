@@ -2,7 +2,7 @@
 // github.com/vektra/mockery
 // template: testify
 
-package wifi
+package wifi_test
 
 import (
 	"github.com/mdlayher/wifi"
@@ -17,9 +17,9 @@ func NewMockWiFiHandle(t interface {
 }) *MockWiFiHandle {
 	mock := &MockWiFiHandle{}
 	mock.Mock.Test(t)
-
+	
 	t.Cleanup(func() { mock.AssertExpectations(t) })
-
+	
 	return mock
 }
 
@@ -39,11 +39,11 @@ func (_m *MockWiFiHandle) EXPECT() *MockWiFiHandle_Expecter {
 // Interfaces provides a mock function for the type MockWiFiHandle
 func (_mock *MockWiFiHandle) Interfaces() ([]*wifi.Interface, error) {
 	ret := _mock.Called()
-
+	
 	if len(ret) == 0 {
 		panic("no return value specified for Interfaces")
 	}
-
+	
 	var r0 []*wifi.Interface
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func() ([]*wifi.Interface, error)); ok {

@@ -1,22 +1,29 @@
-package wifi
+package wifi_test
 
 import (
 	"errors"
 	"net"
 	"testing"
 
+	wifiservice "github.com/grisha-git/task-6/internal/wifi"
 	"github.com/mdlayher/wifi"
 	"github.com/stretchr/testify/require"
 )
 
+var errConnectionFailed = errors.New("connection failed")
+
 func TestNew(t *testing.T) {
+	t.Parallel()
+
 	mockWiFi := NewMockWiFiHandle(t)
-	service := New(mockWiFi)
+	service := wifiservice.New(mockWiFi)
 
 	require.Same(t, mockWiFi, service.WiFi)
 }
 
 func TestGetNames(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name        string
 		interfaces  []*wifi.Interface
@@ -38,12 +45,14 @@ func TestGetNames(t *testing.T) {
 		},
 		{
 			name:        "Error",
-			expectedErr: errors.New("connection failed"),
+			expectedErr: errConnectionFailed,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			mockWiFi := NewMockWiFiHandle(t)
 
 			mockWiFi.EXPECT().
@@ -51,7 +60,7 @@ func TestGetNames(t *testing.T) {
 				Return(tt.interfaces, tt.expectedErr).
 				Once()
 
-			service := New(mockWiFi)
+			service := wifiservice.New(mockWiFi)
 
 			result, err := service.GetNames()
 
@@ -69,6 +78,8 @@ func TestGetNames(t *testing.T) {
 }
 
 func TestGetAddresses(t *testing.T) {
+	t.Parallel()
+
 	mac1 := net.HardwareAddr{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x01}
 	mac2 := net.HardwareAddr{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x02}
 
@@ -93,12 +104,14 @@ func TestGetAddresses(t *testing.T) {
 		},
 		{
 			name:        "Error",
-			expectedErr: errors.New("connection failed"),
+			expectedErr: errConnectionFailed,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			mockWiFi := NewMockWiFiHandle(t)
 
 			mockWiFi.EXPECT().
@@ -106,7 +119,7 @@ func TestGetAddresses(t *testing.T) {
 				Return(tt.interfaces, tt.expectedErr).
 				Once()
 
-			service := New(mockWiFi)
+			service := wifiservice.New(mockWiFi)
 
 			result, err := service.GetAddresses()
 
