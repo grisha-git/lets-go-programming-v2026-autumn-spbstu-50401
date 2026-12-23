@@ -98,7 +98,7 @@ func TestGetNames(t *testing.T) {
 		database, mock := newMockDB(t)
 
 		rows := sqlmock.NewRows([]string{"name"}).
-			AddRow("Alex").
+			AddRow("Bob").
 			AddRow(nil)
 
 		mock.ExpectQuery(query).
@@ -120,8 +120,8 @@ func TestGetNames(t *testing.T) {
 		expectedErr := errors.New("reading failed")
 
 		rows := sqlmock.NewRows([]string{"name"}).
-			AddRow("Alex").
-			AddRow("Kate").
+			AddRow("Bob").
+			AddRow("Dan").
 			RowError(1, expectedErr)
 
 		mock.ExpectQuery(query).
@@ -131,6 +131,110 @@ func TestGetNames(t *testing.T) {
 		service := New(database)
 
 		result, err := service.GetNames()
+
+		require.Nil(t, result)
+		require.ErrorIs(t, err, expectedErr)
+		require.EqualError(t, err, "rows error: reading failed")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestGetUniqueNames(t *testing.T) {
+	query := "SELECT DISTINCT name FROM users"
+
+	t.Run("Multiply rows with repetitions", func(t *testing.T) {
+		database, mock := newMockDB(t)
+
+		rows := sqlmock.NewRows([]string{"name"}).
+			AddRow("Bob").
+			AddRow("Dan")
+
+		mock.ExpectQuery(query).
+			WillReturnRows(rows).
+			RowsWillBeClosed()
+
+		service := New(database)
+
+		result, err := service.GetUniqueNames()
+
+		require.NoError(t, err)
+		require.Equal(t, []string{"Bob", "Dan"}, result)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("EmptyRows", func(t *testing.T) {
+		database, mock := newMockDB(t)
+
+		rows := sqlmock.NewRows([]string{"name"})
+
+		mock.ExpectQuery(query).
+			WillReturnRows(rows).
+			RowsWillBeClosed()
+
+		service := New(database)
+
+		result, err := service.GetUniqueNames()
+
+		require.NoError(t, err)
+		require.Nil(t, result)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("ConnectionError", func(t *testing.T) {
+		database, mock := newMockDB(t)
+
+		expectedErr := errors.New("connection failed")
+
+		mock.ExpectQuery(query).
+			WillReturnError(expectedErr)
+
+		service := New(database)
+
+		result, err := service.GetUniqueNames()
+
+		require.Nil(t, result)
+		require.ErrorIs(t, err, expectedErr)
+		require.EqualError(t, err, "db query: connection failed")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("ScanError", func(t *testing.T) {
+		database, mock := newMockDB(t)
+
+		rows := sqlmock.NewRows([]string{"name"}).
+			AddRow("Bob").
+			AddRow(nil)
+
+		mock.ExpectQuery(query).
+			WillReturnRows(rows).
+			RowsWillBeClosed()
+
+		service := New(database)
+
+		result, err := service.GetUniqueNames()
+
+		require.Nil(t, result)
+		require.ErrorContains(t, err, "rows scanning:")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("RowsError", func(t *testing.T) {
+		database, mock := newMockDB(t)
+
+		expectedErr := errors.New("reading failed")
+
+		rows := sqlmock.NewRows([]string{"name"}).
+			AddRow("Bob").
+			AddRow("Dan").
+			RowError(1, expectedErr)
+
+		mock.ExpectQuery(query).
+			WillReturnRows(rows).
+			RowsWillBeClosed()
+
+		service := New(database)
+
+		result, err := service.GetUniqueNames()
 
 		require.Nil(t, result)
 		require.ErrorIs(t, err, expectedErr)
