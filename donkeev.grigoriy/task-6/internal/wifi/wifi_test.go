@@ -12,132 +12,113 @@ import (
 func TestNew(t *testing.T) {
 	mockWiFi := NewMockWiFiHandle(t)
 	service := New(mockWiFi)
+
 	require.Same(t, mockWiFi, service.WiFi)
 }
 
 func TestGetNames(t *testing.T) {
-	t.Run("MultipleInterfaces", func(t *testing.T) {
-		mockWiFi := NewMockWiFiHandle(t)
+	tests := []struct {
+		name        string
+		interfaces  []*wifi.Interface
+		expected    []string
+		expectedErr error
+	}{
+		{
+			name: "MultipleInterfaces",
+			interfaces: []*wifi.Interface{
+				{Name: "wlan0"},
+				{Name: "wlan1"},
+			},
+			expected: []string{"wlan0", "wlan1"},
+		},
+		{
+			name:       "EmptyInterfaces",
+			interfaces: []*wifi.Interface{},
+			expected:   []string{},
+		},
+		{
+			name:        "Error",
+			expectedErr: errors.New("connection failed"),
+		},
+	}
 
-		interfaces := []*wifi.Interface{
-			{Name: "wlan0"},
-			{Name: "wlan1"},
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockWiFi := NewMockWiFiHandle(t)
 
-		expected := []string{"wlan0", "wlan1"}
+			mockWiFi.EXPECT().
+				Interfaces().
+				Return(tt.interfaces, tt.expectedErr).
+				Once()
 
-		mockWiFi.EXPECT().
-			Interfaces().
-			Return(interfaces, nil).
-			Once()
+			service := New(mockWiFi)
 
-		service := New(mockWiFi)
+			result, err := service.GetNames()
 
-		result, err := service.GetNames()
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				require.EqualError(t, err,
+					"getting interfaces: "+tt.expectedErr.Error())
+			} else {
+				require.NoError(t, err)
+			}
 
-		require.NoError(t, err)
-		require.Equal(t, expected, result)
-	})
-
-	t.Run("EmptyInterfaces", func(t *testing.T) {
-		mockWiFi := NewMockWiFiHandle(t)
-
-		mockWiFi.EXPECT().
-			Interfaces().
-			Return([]*wifi.Interface{}, nil).
-			Once()
-
-		service := New(mockWiFi)
-
-		result, err := service.GetNames()
-
-		require.NoError(t, err)
-		require.Equal(t, []string{}, result)
-	})
-
-	t.Run("Error", func(t *testing.T) {
-		mockWiFi := NewMockWiFiHandle(t)
-
-		expectedErr := errors.New("connection failed")
-
-		mockWiFi.EXPECT().
-			Interfaces().
-			Return(nil, expectedErr).
-			Once()
-
-		service := New(mockWiFi)
-
-		result, err := service.GetNames()
-
-		require.Nil(t, result)
-		require.ErrorIs(t, err, expectedErr)
-		require.EqualError(
-			t, err, "getting interfaces: connection failed",
-		)
-	})
+			require.Equal(t, tt.expected, result)
+		})
+	}
 }
 
 func TestGetAddresses(t *testing.T) {
-	t.Run("MultipleInterfaces", func(t *testing.T) {
-		mockWiFi := NewMockWiFiHandle(t)
+	mac1 := net.HardwareAddr{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x01}
+	mac2 := net.HardwareAddr{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x02}
 
-		mac1 := net.HardwareAddr{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x01}
-		mac2 := net.HardwareAddr{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x02}
+	tests := []struct {
+		name        string
+		interfaces  []*wifi.Interface
+		expected    []net.HardwareAddr
+		expectedErr error
+	}{
+		{
+			name: "MultipleInterfaces",
+			interfaces: []*wifi.Interface{
+				{HardwareAddr: mac1},
+				{HardwareAddr: mac2},
+			},
+			expected: []net.HardwareAddr{mac1, mac2},
+		},
+		{
+			name:       "EmptyInterfaces",
+			interfaces: []*wifi.Interface{},
+			expected:   []net.HardwareAddr{},
+		},
+		{
+			name:        "Error",
+			expectedErr: errors.New("connection failed"),
+		},
+	}
 
-		interfaces := []*wifi.Interface{
-			{HardwareAddr: mac1},
-			{HardwareAddr: mac2},
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockWiFi := NewMockWiFiHandle(t)
 
-		expected := []net.HardwareAddr{mac1, mac2}
+			mockWiFi.EXPECT().
+				Interfaces().
+				Return(tt.interfaces, tt.expectedErr).
+				Once()
 
-		mockWiFi.EXPECT().
-			Interfaces().
-			Return(interfaces, nil).
-			Once()
+			service := New(mockWiFi)
 
-		service := New(mockWiFi)
+			result, err := service.GetAddresses()
 
-		result, err := service.GetAddresses()
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				require.EqualError(t, err,
+					"getting interfaces: "+tt.expectedErr.Error())
+			} else {
+				require.NoError(t, err)
+			}
 
-		require.NoError(t, err)
-		require.Equal(t, expected, result)
-	})
-
-	t.Run("EmptyInterfaces", func(t *testing.T) {
-		mockWiFi := NewMockWiFiHandle(t)
-
-		mockWiFi.EXPECT().
-			Interfaces().
-			Return([]*wifi.Interface{}, nil).
-			Once()
-
-		service := New(mockWiFi)
-
-		result, err := service.GetAddresses()
-
-		require.NoError(t, err)
-		require.Equal(t, []net.HardwareAddr{}, result)
-	})
-
-	t.Run("Error", func(t *testing.T) {
-		mockWiFi := NewMockWiFiHandle(t)
-
-		expectedErr := errors.New("connection failed")
-
-		mockWiFi.EXPECT().
-			Interfaces().
-			Return(nil, expectedErr).
-			Once()
-
-		service := New(mockWiFi)
-
-		result, err := service.GetAddresses()
-
-		require.Nil(t, result)
-		require.ErrorIs(t, err, expectedErr)
-		require.EqualError(
-			t, err, "getting interfaces: connection failed",
-		)
-	})
+			require.Equal(t, tt.expected, result)
+		})
+	}
 }
